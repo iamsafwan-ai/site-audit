@@ -112,14 +112,14 @@ async function ready(){const say=t=>{offline=t;const e=$('#off');if(e)e.textCont
   const w=r.installing||r.waiting||r.active;if(!r.active)await new Promise((y,n)=>w.addEventListener('statechange',()=>w.state==='activated'?y():w.state==='redundant'&&n()));
   if(!await caches.match(PARTS.at(-1))||!await caches.match('./'))throw 0;say('Ready to work without signal.')}catch{say('Not saved for use without signal yet. Connect and open this page again.')}}
 /* lock */
-const word=s=>s.toLowerCase().replace(/[^a-z]+/g,' ').trim();
+const word=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 async function unlock(key,buf){const t=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(16,28)},key,buf.slice(28));
  [D,Z]=JSON.parse(await new Response(new Blob([t]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
-function lock(buf){app.innerHTML=`<main class="wrap lock"><h1>Site audit</h1><p>Enter these once. This phone remembers them.</p><form id="lk" class="card"><label for="nm">Your first name</label><div class="inp"><input id="nm" autocomplete="given-name" autocapitalize="words" required maxlength="30"></div><label for="pw">Passphrase</label><div class="inp"><input id="pw" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><button class="pri">Open</button><p id="er" role="alert"></p></form></main>`;
+function lock(buf){app.innerHTML=`<main class="wrap lock"><h1>Site audit</h1><p>Enter these once. This phone remembers them.</p><form id="lk" class="card"><label for="nm">Your first name</label><div class="inp"><input id="nm" autocomplete="given-name" autocapitalize="words" required maxlength="30"></div><label for="pw">Code</label><div class="inp"><input id="pw" inputmode="numeric" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><button class="pri">Open</button><p id="er" role="alert"></p></form></main>`;
  $('#lk').onsubmit=async e=>{e.preventDefault();const b=$('#lk button');b.disabled=true;$('#er').textContent='Checking';let key;
   try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(word($('#pw').value)),'PBKDF2',false,['deriveKey']);
    key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:buf.slice(0,16),iterations:6e5},k,{name:'AES-GCM',length:256},false,['decrypt']);await unlock(key,buf)}
-  catch{b.disabled=false;$('#er').textContent='That passphrase does not match. Check the spelling and try again.';return}
+  catch{b.disabled=false;$('#er').textContent='That code does not match. Try again.';return}
   if(db)await tx('kv','readwrite',o=>o.put(key,'key')).catch(()=>{});begin($('#nm').value.trim())}}
 (async()=>{db=await open();let buf;
  try{buf=await new Blob(await Promise.all(PARTS.map(async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.arrayBuffer()}))).arrayBuffer()}catch{app.innerHTML='<main class="wrap"><h2>No connection</h2><p>Connect to the internet and open this page again.</p></main>';return}
