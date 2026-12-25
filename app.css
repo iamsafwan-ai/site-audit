@@ -36,3 +36,5 @@ dialog{border:0;padding:0 18px calc(24px + env(safe-area-inset-bottom));color:in
 .lock{padding-top:16vh}.lock h1{font-size:54px;letter-spacing:-.03em}.lock label{display:block;margin-top:14px}.lock .card{margin-top:22px}
 #toast{position:fixed;left:18px;right:18px;bottom:calc(118px + env(safe-area-inset-bottom));max-width:600px;margin:auto;background:var(--ink);color:#fff;padding:14px 18px;border-radius:20px;z-index:9}#toast:empty{display:none}#toast .pri{margin:0}
 @media(prefers-reduced-motion:reduce){.busy .frame i{animation:none;top:50%;height:4px}}
+
+.code{font-size:40px;text-align:center;letter-spacing:.4em}#who{margin-bottom:14px}

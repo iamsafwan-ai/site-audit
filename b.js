@@ -100,7 +100,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset,id=S.site;if(
  if(d.q){const a=A(id,d.q);a.t=t.value;if(a.src){a.ok=1;a.ed=1;t.closest('.q').querySelector('.tag')?.remove()}t.closest('.q').classList.toggle('done',isDone(id,d.q));return prog()}
  if(d.w!=null&&d.k){const w=S.w[id][d.w];w[d.k]=t.value;const g=$(`[data-kg="${d.w}"]`);if(g)g.textContent=kg(w)!=null?kg(w)+' kg a day':'';$('[data-tot]').textContent=tot(id);return save()}
  if(d.fl!=null){S.fl[id][d.fl][d.k]=t.value;save()}});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.ph&&t.files[0]){addPhoto(t.dataset.id,t.dataset.ph,t.files[0]);t.value=''}
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='who'){S.who=t.value.trim();save();return render()}if(t.dataset.ph&&t.files[0]){addPhoto(t.dataset.id,t.dataset.ph,t.files[0]);t.value=''}
  if(t.id==='cp'&&t.value){let n=0;for(const q of Object.values(D.q))if(q.c&&live(t.value,q.id)&&!val(S.a[S.site][q.id])){const o=S.a[t.value][q.id];S.a[S.site][q.id]={c:[...o.c],t:o.t,src:t.value,n:S.a[S.site][q.id]?.n};n++}render();toast(n?`${n} answers copied. Confirm each one with the contact.`:'Nothing new to copy.')}});
 const load=()=>{try{const n=JSON.parse(localStorage.getItem('site-audit'));if(n&&n.rev>=(S.rev||0))S={...S,...n}}catch{}};
 async function begin(who){STAR=Object.values(D.q).filter(q=>q.s);MUST=STAR.length+D.waste.length;WH=wh();load();if(db){try{const s=await tx('kv','readonly',o=>o.get('state'));if(s)S={...S,...JSON.parse(s)};load();const ks=await tx('ph','readonly',o=>o.getAllKeys());for(const k of ks){if(S.del?.includes(k)){tx('ph','readwrite',o=>o.delete(k)).catch(()=>{});continue}(P[k.split('/').slice(0,2).join('/')]??=[]).push(k);urls[k]=URL.createObjectURL(new Blob([await tx('ph','readonly',o=>o.get(k))],{type:'image/jpeg'}))}}catch(e){console.error(e)}navigator.storage?.persist?.().catch(()=>{})}
@@ -115,13 +115,19 @@ async function ready(){const say=t=>{offline=t;const e=$('#off');if(e)e.textCont
 const word=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 async function unlock(key,buf){const t=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(16,28)},key,buf.slice(28));
  [D,Z]=JSON.parse(await new Response(new Blob([t]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
-function lock(buf){app.innerHTML=`<main class="wrap lock"><h1>Site audit</h1><p>Enter these once. This phone remembers them.</p><form id="lk" class="card"><label for="nm">Your first name</label><div class="inp"><input id="nm" autocomplete="given-name" autocapitalize="words" required maxlength="30"></div><label for="pw">Code</label><div class="inp"><input id="pw" inputmode="numeric" autocomplete="off" autocapitalize="none" spellcheck="false" required></div><button class="pri">Open</button><p id="er" role="alert"></p></form></main>`;
- $('#lk').onsubmit=async e=>{e.preventDefault();const b=$('#lk button');b.disabled=true;$('#er').textContent='Checking';let key;
+function lock(buf){app.innerHTML=`<main class="wrap lock"><h1>Site audit</h1><form id="lk" class="card"><label for="pw">Enter the code</label><div class="inp"><input id="pw" class="code" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" autofocus required></div><p id="er" role="alert"></p></form></main>`;
+ const pw=$('#pw');pw.focus();pw.oninput=()=>{pw.value=pw.value.replace(/[^0-9]/g,'');$('#er').textContent='';if(pw.value.length===4)$('#lk').requestSubmit()};let on;
+ $('#lk').onsubmit=async e=>{e.preventDefault();if(on)return;on=1;$('#er').textContent='Opening';let key;
   try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(word($('#pw').value)),'PBKDF2',false,['deriveKey']);
    key=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:buf.slice(0,16),iterations:6e5},k,{name:'AES-GCM',length:256},false,['decrypt']);await unlock(key,buf)}
-  catch{b.disabled=false;$('#er').textContent='That code does not match. Try again.';return}
-  if(db)await tx('kv','readwrite',o=>o.put(key,'key')).catch(()=>{});begin($('#nm').value.trim())}}
+  catch{if(await newer())return;on=0;pw.value='';$('#er').textContent='That code does not match. Try again.';return}
+  if(db)await tx('kv','readwrite',o=>o.put(key,'key')).catch(()=>{});begin()}}
+/* a phone with an older copy moves to the current one by itself */
+const VER='14f9a176ae';
+async function newer(){try{const v=(await(await fetch('v.txt?'+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(6000)})).text()).trim();if(!/^[0-9a-f]{10}$/.test(v)||v===VER||sessionStorage.getItem('up')===v)return false;sessionStorage.setItem('up',v);
+ const w=navigator.serviceWorker,r=await w?.getRegistration();if(r)await new Promise(y=>{w.addEventListener('controllerchange',y,{once:true});setTimeout(y,12000);r.update().then(()=>{if(!r.installing&&!r.waiting)y()}).catch(y)});
+ await Promise.all(['./',location.href].map(f=>fetch(f,{cache:'reload'})));location.reload();return true}catch{return false}}
 (async()=>{db=await open();let buf;
- try{buf=await new Blob(await Promise.all(PARTS.map(async u=>{const r=await fetch(u);if(!r.ok)throw 0;return r.arrayBuffer()}))).arrayBuffer()}catch{app.innerHTML='<main class="wrap"><h2>No connection</h2><p>Connect to the internet and open this page again.</p></main>';return}
+ try{buf=await new Blob(await Promise.all(PARTS.map(async u=>{const r=await fetch(u+'?v='+VER);if(!r.ok)throw 0;return r.arrayBuffer()}))).arrayBuffer()}catch{app.innerHTML='<main class="wrap"><h2>No connection</h2><p>Connect to the internet and open this page again.</p></main>';return}
  let key;if(db)try{key=await tx('kv','readonly',o=>o.get('key'))}catch{}
- if(key)try{await unlock(key,buf);return begin()}catch{}lock(buf)})();
+ if(key)try{await unlock(key,buf);return begin()}catch{}if(await newer())return;lock(buf)})();
